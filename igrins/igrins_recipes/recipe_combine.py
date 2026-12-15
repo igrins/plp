@@ -215,16 +215,16 @@ def get_combined_images(obsset,
     if nb == 0 and not allow_no_b_frame:
         raise RuntimeError("No B Frame images are found")
 
+    # Frames of target flux carried by each beam after the A-B difference below,
+    # so the total equals all na+nb frames, matching OBSIDS/FRMTYPES and the
+    # exposure time used for flux calibration. (Unused when nb == 0.)
+    n_per_beam = 0.5 * (na + nb)
+
     if nb == 0:
         a_data = _get_combined_image(obsset_a)
         data_minus = a_data
 
     else:  # nb > 0
-        # a_b != 1 for the cases when len(a) != len(b)
-        a_b = float(na) / float(nb)
-
-
-
         a_data = _get_combined_image(obsset_a)
         b_data = _get_combined_image(obsset_b)
 
@@ -233,13 +233,14 @@ def get_combined_images(obsset,
         # if correct_flexure == True and exptime < 20.0: #Flexure correct short exposures
         #    a_data, b_data = estimate_flexure_short_exposures(obsset, a_data, b_data, exptime)
 
-
-        data_minus = a_data - a_b * b_data
+        # Difference of the per-frame means of A and B (sky cancels even when na != nb),
+        # scaled by n_per_beam. Identical to a_data - b_data when na == nb.
+        data_minus = n_per_beam * (a_data / na - b_data / nb)
 
     if nb == 0:
         data_plus = a_data
     else:
-        data_plus = (a_data + (a_b**2)*b_data)
+        data_plus = n_per_beam**2 * (a_data / na**2 + b_data / nb**2)
 
     return data_minus, data_plus
 
